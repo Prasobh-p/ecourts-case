@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eCourts Case Search - Check Case Listing</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .container { max-width: 900px; }
+        .form-section {
+            margin-bottom: 30px;
+            padding: 25px;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            background: #fff;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .loading { display: none; text-align: center; }
+        .nav-tabs .nav-link.active { font-weight: bold; }
+        .help-text { font-size: 0.875rem; color: #6c757d; }
+        .connection-status { font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <!-- Header -->
+            <div class="text-center mb-5">
+                <h1 class="mb-3">🏛️ eCourts Case Search</h1>
+                <p class="lead text-muted">Check if your case is listed today or tomorrow in Kerala Courts</p>
+
+                <!-- Connection Status -->
+                {% if connection_status %}
+                <div class="connection-status alert {% if connection_status.success %}alert-success{% else %}alert-warning{% endif %}">
+                    <small>
+                        {% if connection_status.success %}
+                        ✅ Connected to eCourts system
+                        {% else %}
+                        ⚠️ Using demo mode - {{ connection_status.error }}
+                        {% endif %}
+                    </small>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Navigation Tabs -->
+            <ul class="nav nav-tabs mb-4" id="searchTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="case-search-tab" data-bs-toggle="tab" data-bs-target="#case-search" type="button" role="tab">
+                        🔍 Case Search
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="cause-list-tab" data-bs-toggle="tab" data-bs-target="#cause-list" type="button" role="tab">
+                        📥 Cause List Download
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="logs-tab" data-bs-toggle="tab" data-bs-target="#logs" type="button" role="tab">
+                        📊 Search Logs
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Tab Content -->
+            <div class="tab-content" id="searchTabsContent">
+
+                <!-- Case Search Tab -->
+                <div class="tab-pane fade show active" id="case-search" role="tabpanel">
+                    <div class="form-section">
+                        <h4 class="mb-4">Search Case Listing</h4>
+                        <form method="post" action="{% url 'search_case' %}" id="caseSearchForm">
+                            {% csrf_token %}
+
+                            <!-- Search Method Selection -->
+                            <div class="mb-4">
+                                <h6>Search By:</h6>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="search_method" id="search_cnr" value="cnr" checked>
+                                    <label class="form-check-label" for="search_cnr">CNR Number</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="search_method" id="search_case_details" value="case_details">
+                                    <label class="form-check-label" for="search_case_details">Case Details</label>
+                                </div>
+                            </div>
+
+                            <!-- CNR Search Fields -->
+                            <div id="cnrFields">
+                                <div class="mb-3">
+                                    <label for="cnr_number" class="form-label">CNR Number</label>
+                                    <input type="text" class="form-control" id="cnr_number" name="cnr_number"
+                                           placeholder="Enter CNR number (e.g., KERLA010001232024)">
+                                    <div class="help-text">Unique Case Number Recognition number</div>
+                                </div>
+                            </div>
+
+                            <!-- Case Details Fields -->
+                            <div id="caseDetailsFields" style="display: none;">
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <label for="case_type" class="form-label">Case Type</label>
+                                        <input type="text" class="form-control" id="case_type" name="case_type"
+                                               placeholder="e.g., CR, CS">
+                                        <div class="help-text">CR, CS, OP, MCA, etc.</div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="case_number" class="form-label">Case Number</label>
+                                        <input type="text" class="form-control" id="case_number" name="case_number"
+                                               placeholder="e.g., 12345">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="case_year" class="form-label">Case Year</label>
+                                        <input type="text" class="form-control" id="case_year" name="case_year"
+                                               placeholder="e.g., 2024">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">&nbsp;</label>
+                                        <div class="help-text mt-2">Format: Type/Number/Year</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Date Selection -->
+                            <div class="mb-4">
+                                <h6>Check Listing For:</h6>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="check_date" id="today" value="today" checked>
+                                    <label class="form-check-label" for="today">Today</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="check_date" id="tomorrow" value="tomorrow">
+                                    <label class="form-check-label" for="tomorrow">Tomorrow</label>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-lg w-100" id="searchCaseBtn">
+                                🔍 Check Case Listing
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Quick Examples -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h6 class="mb-0">💡 Quick Examples</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <strong>CNR Search:</strong>
+                                    <div class="help-text">KERLA010001232024</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>Case Details:</strong>
+                                    <div class="help-text">CR 12345/2024</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cause List Download Tab -->
+                <div class="tab-pane fade" id="cause-list" role="tabpanel">
+                    <div class="form-section">
+                        <h4 class="mb-4">Download Cause List</h4>
+                        <form method="post" action="{% url 'download_cause_list' %}" id="causeListForm">
+                            {% csrf_token %}
+
+                            <!-- Court Complex Selection -->
+                            <div class="mb-3">
+                                <label for="court_complex" class="form-label">Court Complex</label>
+                                <select class="form-select" id="court_complex" name="court_complex" required>
+                                    <option value="">Select Court Complex</option>
+                                    <option value="complex1">District Court Complex, Ernakulam</option>
+                                    <option value="complex2">Family Court Complex, Kochi</option>
+                                    <option value="complex3">Motor Accident Claims Tribunal, Ernakulam</option>
+                                    <option value="complex4">Chief Judicial Magistrate Court, Ernakulam</option>
+                                    <option value="complex5">Additional District Court, Ernakulam</option>
+                                </select>
+                            </div>
+
+                            <!-- Date Selection -->
+                            <div class="mb-4">
+                                <h6>Date</h6>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="date_type" id="cause_today" value="today" checked>
+                                    <label class="form-check-label" for="cause_today">Today</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="date_type" id="cause_tomorrow" value="tomorrow">
+                                    <label class="form-check-label" for="cause_tomorrow">Tomorrow</label>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-success btn-lg w-100" id="downloadCauseListBtn">
+                                📥 Download Cause List
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Logs Tab -->
+                <div class="tab-pane fade" id="logs" role="tabpanel">
+                    <div class="form-section">
+                        <h4 class="mb-4">Search History & Logs</h4>
+                        <p>View your recent searches and download activities.</p>
+                        <a href="{% url 'search_logs' %}" class="btn btn-outline-primary">
+                            📊 View Search Logs
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div id="loading" class="loading mt-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Searching eCourts database... Please wait.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        // Toggle between CNR and Case Details search
+        $('input[name="search_method"]').change(function() {
+            if ($(this).val() === 'cnr') {
+                $('#cnrFields').show();
+                $('#caseDetailsFields').hide();
+                $('#cnr_number').prop('required', true);
+                $('#case_type, #case_number, #case_year').prop('required', false);
+            } else {
+                $('#cnrFields').hide();
+                $('#caseDetailsFields').show();
+                $('#cnr_number').prop('required', false);
+                $('#case_type, #case_number, #case_year').prop('required', true);
+            }
+        });
+
+        // Case Search Form Submission
+        $('#caseSearchForm').submit(function(e) {
+            console.log('🔍 Case search form submitted');
+
+            const searchMethod = $('input[name="search_method"]:checked').val();
+            let isValid = true;
+            let errorMessage = '';
+
+            if (searchMethod === 'cnr') {
+                const cnr = $('#cnr_number').val().trim();
+                if (!cnr) {
+                    isValid = false;
+                    errorMessage = 'Please enter a CNR number';
+                }
+            } else {
+                const caseType = $('#case_type').val().trim();
+                const caseNumber = $('#case_number').val().trim();
+                const caseYear = $('#case_year').val().trim();
+
+                if (!caseType || !caseNumber || !caseYear) {
+                    isValid = false;
+                    errorMessage = 'Please fill all case details (Type, Number, Year)';
+                }
+            }
+
+            if (!isValid) {
+                e.preventDefault();
+                alert('❌ ' + errorMessage);
+                return false;
+            }
+
+            console.log('✅ Form validation passed, submitting...');
+            $('#loading').show();
+            $('#searchCaseBtn').prop('disabled', true).html('🔍 Searching...');
+        });
+
+        // Cause List Form Submission
+        $('#causeListForm').submit(function(e) {
+            console.log('📥 Cause list form submitted');
+
+            const courtComplex = $('#court_complex').val();
+            if (!courtComplex) {
+                e.preventDefault();
+                alert('❌ Please select a court complex');
+                return false;
+            }
+
+            console.log('✅ Cause list form validation passed, submitting...');
+            $('#loading').show();
+            $('#downloadCauseListBtn').prop('disabled', true).html('📥 Downloading...');
+        });
+
+        // Form reset when switching tabs
+        $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+            $('#loading').hide();
+            $('#searchCaseBtn').prop('disabled', false).html('🔍 Check Case Listing');
+            $('#downloadCauseListBtn').prop('disabled', false).html('📥 Download Cause List');
+        });
+
+        // Initialize with CNR search
+        $('#cnrFields').show();
+        $('#caseDetailsFields').hide();
+    });
+</script>
+</body>
+</html>
